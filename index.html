@@ -13,6 +13,23 @@ input[type="time"]::-webkit-date-and-time-value {
   text-align: left;
   min-width: 0;
 }
+input[type="time"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 46px;
+  min-height: 46px;
+  box-sizing: border-box;
+  font-size: 16px;
+  padding: 10px 12px;
+  -webkit-appearance: none;
+}
+
+input[type="time"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-width: 0;
+}
 </style><main><header><img src="header.png" alt="Jake’s Baby Invitational — Due Date Bracket"></header><p>Enter your name, choose the date you think Jake makes his debut, and lock it in for family bragging rights.</p><section class="fields"><label>YOUR NAME<input id="name" maxlength="60" placeholder="e.g. Grandma" autocomplete="name"></label><label>OPTIONAL TIEBREAKER: TIME<input id="time" type="time"></label></section><div class="board"><section><h2>⚜ THE EARLY FIELD</h2><div id="early"></div></section><section><h2>⚜ DUE DATE + OVERTIME</h2><div id="late"></div></section></div><section class="pick"><h2>YOUR PICK</h2><p id="choice">Choose a date above.</p><button id="submit" disabled>LOCK IN MY PICK</button> <button id="reset">RESET</button><div id="status" role="status"></div></section><section><div class="scorehead"><h2>LIVE FAMILY SCOREBOARD</h2><button id="refresh">REFRESH PICKS</button></div><p id="loadStatus" role="status"></p><div class="scores" id="scores"></div></section><footer>Make your pick. Trust your gut. Brag forever.</footer></main><script>
 const SUBMISSION_URL = "https://script.google.com/macros/s/AKfycbyJd1KxSwwDn98Lx6tPwvpgpgZWcEohtcNXYtxBQrigym2pTlBuHVpbtT0WCfomUuMi/exec";
 const $=id=>document.getElementById(id), due='2027-01-21', start='2026-12-31', end='2027-02-04';let selected='',picks=[],busy=false,loaded=false;const dates=[];for(let t=Date.parse(start);t<=Date.parse(end);t+=86400000)dates.push(new Date(t).toISOString().slice(0,10));const pretty=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});const age=d=>{let n=280+Math.round((Date.parse(d)-Date.parse(due))/86400000);return Math.floor(n/7)+'w'+n%7+'d'};function el(tag,txt,cls){let e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;return e}function render(){for(let id of ['early','late','scores'])$(id).replaceChildren();for(let d of dates){let group=picks.filter(p=>p.predictedDate===d),b=el('button','','date'+(d===due?' due':'')+(d===selected?' selected':'')),left=el('span',pretty(d)+(d===due?' • DUE DATE':''));left.append(el('small',group.length?group.length+' pick'+(group.length===1?'':'s')+' • '+group.map(p=>p.name).join(', '):loaded?'Available':'—'));b.append(left,el('span',age(d),'age'));b.setAttribute('aria-pressed',String(d===selected));b.onclick=()=>{selected=d;$('choice').textContent=pretty(d)+' • '+age(d);$('submit').disabled=busy;render()};$(d<due?'early':'late').append(b);if(group.length){let c=el('div','','score');c.append(el('strong',pretty(d)+(d===due?' • DUE DATE':'')),el('span',group.length+' pick'+(group.length===1?'':'s'),'count'),el('small',group.map(p=>p.name+(p.predictedTime?' ('+p.predictedTime+')':'')).join(' • ')));$('scores').append(c)}}}async function refresh(){ $('loadStatus').textContent='Loading picks…';try{let r=await fetch(SUBMISSION_URL+'?t='+Date.now()),j=await r.json();if(!j.ok)throw Error(j.error);picks=j.picks;loaded=true;render();$('loadStatus').textContent=picks.length?picks.length+' total picks':'No picks yet. Be the first!'}catch(e){$('loadStatus').textContent='Could not load picks. Try Refresh Picks.'}}function reset(){selected='';$('name').value='';$('time').value='';$('choice').textContent='Choose a date above.';$('submit').disabled=true;render()}$('reset').onclick=()=>{if(!busy){reset();$('status').textContent=''}};$('refresh').onclick=refresh;$('submit').onclick=async()=>{let name=$('name').value.trim();if(!name){$('status').textContent='Please enter your name.';$('name').focus();return}if(!selected||busy)return;busy=true;$('submit').disabled=true;$('status').textContent='Saving…';try{let r=await fetch(SUBMISSION_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({name,predictedDate:selected,predictedTime:$('time').value})}),j=await r.json();if(!j.ok)throw Error(j.error);reset();$('status').textContent='Your pick is locked in!';await refresh()}catch(e){$('status').textContent='Could not confirm your pick. Refresh the scoreboard before trying again.'}finally{busy=false;$('submit').disabled=!selected}};render();refresh();
